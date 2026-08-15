@@ -1,0 +1,29 @@
+# Add to docker-compose.yml alongside other connector services.
+# Match image version tag to your opencti/platform version.
+# IMPORTANT: timestamp must NOT have trailing Z (see troubleshooting-log.md #3)
+
+  connector-alienvault:
+    image: opencti/connector-alienvault:latest
+    environment:
+      - OPENCTI_URL=http://opencti:8080
+      - OPENCTI_TOKEN=${OPENCTI_ADMIN_TOKEN}
+      - CONNECTOR_ID=<uuidgen-output>
+      - CONNECTOR_TYPE=EXTERNAL_IMPORT
+      - CONNECTOR_NAME=AlienVault OTX
+      - CONNECTOR_SCOPE=alienvault
+      - CONNECTOR_LOG_LEVEL=info
+      - CONNECTOR_DURATION_PERIOD=PT30M
+      - ALIENVAULT_BASE_URL=https://otx.alienvault.com
+      - ALIENVAULT_API_KEY=<your-otx-api-key>
+      - ALIENVAULT_DEFAULT_LATEST_PULSES_TIMESTAMP=P1Y
+      - ALIENVAULT_PULSE_START_TIMESTAMP=2020-01-01T00:00:00.000
+      - ALIENVAULT_REPORT_TYPE=threat-report
+      - ALIENVAULT_REPORT_STATUS=New
+      - ALIENVAULT_GUESS_MALWARE=false
+      - ALIENVAULT_GUESS_CVE=false
+      - ALIENVAULT_EXCLUDE_IP_INDICATORS=false
+      - ALIENVAULT_INTERVAL_SEC=1800
+    restart: always
+    depends_on:
+      opencti:
+        condition: service_healthy

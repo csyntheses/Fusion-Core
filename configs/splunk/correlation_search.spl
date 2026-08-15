@@ -1,0 +1,47 @@
+-- =============================================================
+-- Primary correlation search: Suricata flows vs threat-intel IPs
+-- =============================================================
+-- Prerequisites:
+--   - Lookup definition "malicious_ips" pointing at malicious_ips.csv
+--   - Destination app: search, permissions: Global
+--   - Match type: CIDR(ip) if using CIDR ranges
+
+index=main sourcetype=suricata:eve event_type=flow
+| lookup malicious_ips ip AS dest_ip OUTPUT threat_type, source
+| where isnotnull(threat_type)
+| table _time, src_ip, dest_ip, dest_port, threat_type, source
+
+
+-- =============================================================
+-- Save as Alert:
+--   Trigger: Number of results > 0
+--   Time range: Real-time or 5-min rolling
+--   Action: "Add to Triggered Alerts"
+-- =============================================================
+
+
+-- =============================================================
+-- Variant: auto-refresh lookup from live OpenCTI stream
+-- (Schedule as a report, e.g. every 15 min)
+-- =============================================================
+
+index=main sourcetype=opencti_stream event=create
+| search pattern="*ipv4-addr*"
+| rex field=pattern "ipv4-addr:value\s*=\s*'(?<ip>[^']+)'"
+| where isnotnull(ip)
+| eval threat_type="Indicator", source="OpenCTI-Live"
+| dedup ip
+| table ip, threat_type, source
+| outputlookup malicious_ips_live.csv
+
+
+-- =============================================================
+-- SOCMINT-specific search: find indicators that came from Telegram
+-- (after SOCMINT collector pushes to OpenCTI and stream delivers)
+-- =============================================================
+
+index=main sourcetype=opencti_stream
+| search labels{}="SOCMINT" OR labels{}="Telegram"
+| rex field=pattern "ipv4-addr:value\s*=\s*'(?<threat_ip>[^']+)'"
+| where isnotnull(threat_ip)
+| table _time, name, threat_ip, confidence, description

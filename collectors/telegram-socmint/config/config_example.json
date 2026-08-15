@@ -1,0 +1,15 @@
+{
+  "telegram": {
+    "api_id": 12345678,
+    "api_hash": "YOUR_TELEGRAM_API_HASH_HERE",
+    "channels": [
+      "Target Channel Name 1",
+      "Target Channel Name 2",
+      "Target Channel Name 3"
+    ]
+  },
+  "opencti": {
+    "url": "http://YOUR_OPENCTI_SERVER_IP:8080",
+    "token": "YOUR_OPENCTI_API_TOKEN_HERE"
+  }
+}

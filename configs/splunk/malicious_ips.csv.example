@@ -1,0 +1,4 @@
+ip,threat_type,source
+185.220.101.45,C2,OTX
+45.146.164.110,Malware,OTX
+10.99.99.10,C2-Simulated,SOCMINT-Telegram

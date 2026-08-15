@@ -1,0 +1,121 @@
+<dashboard version="1.1" theme="dark">
+  <label>Regional Defense - Live Threat &amp; Geolocation Intel</label>
+  <description>Live Correlation of Suricata Network Alerts with OpenCTI Threat Intelligence &amp; Regional IP Geolocation</description>
+
+  <!-- TOP ROW: KPI METRICS -->
+  <row>
+    <panel>
+      <single>
+        <title>Total Correlation Matches</title>
+        <search>
+          <query>(index="main" sourcetype="suricata:eve" event_type="alert") OR (index="main" sourcetype="opencti:indicator")
+| rex field=pattern "'(?&lt;extracted_ip&gt;\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'"
+| eval attacker_ip=coalesce(src_ip, dest_ip, value, name, extracted_ip)
+| stats count(eval(sourcetype="suricata:eve")) as Alerts, count(eval(sourcetype="opencti:indicator")) as CTI_Count by attacker_ip
+| where Alerts &gt; 0 AND CTI_Count &gt; 0
+| stats count</query>
+          <earliest>-45m</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+          <refreshType>delay</refreshType>
+        </search>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xf8be34","0xd93f3c"]</option>
+        <option name="rangeValues">[0,1]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Active Threat Actor Focus</title>
+        <search>
+          <query>(index="main" sourcetype="suricata:eve" event_type="alert") OR (index="main" sourcetype="opencti:indicator")
+| rex field=pattern "'(?&lt;extracted_ip&gt;\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'"
+| eval attacker_ip=coalesce(src_ip, dest_ip, value, name, extracted_ip)
+| stats count(eval(sourcetype="suricata:eve")) as Alerts, count(eval(sourcetype="opencti:indicator")) as CTI_Count by attacker_ip
+| where Alerts &gt; 0 AND CTI_Count &gt; 0
+| eval Actor="APT-DEMO"
+| fields Actor</query>
+          <earliest>-45m</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="colorBy">value</option>
+        <option name="useColors">0</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Target Sector Focus</title>
+        <search>
+          <query>(index="main" sourcetype="suricata:eve" event_type="alert") OR (index="main" sourcetype="opencti:indicator")
+| rex field=pattern "'(?&lt;extracted_ip&gt;\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'"
+| eval attacker_ip=coalesce(src_ip, dest_ip, value, name, extracted_ip)
+| stats count(eval(sourcetype="suricata:eve")) as Alerts, count(eval(sourcetype="opencti:indicator")) as CTI_Count by attacker_ip
+| where Alerts &gt; 0 AND CTI_Count &gt; 0
+| eval Sector="DEFENSE SECTOR"
+| fields Sector</query>
+          <earliest>-45m</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="colorBy">value</option>
+        <option name="useColors">0</option>
+      </single>
+    </panel>
+  </row>
+
+  <!-- MAIN CORRELATION TABLE WITH SPECIFIC IP ORIGIN -->
+  <row>
+    <panel>
+      <title>Network Alerts Matching OpenCTI &amp; Threat Geolocation</title>
+      <table>
+        <search>
+          <query>(index="main" sourcetype="suricata:eve" event_type="alert") OR (index="main" sourcetype="opencti:indicator")
+| rex field=pattern "'(?&lt;extracted_ip&gt;\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'"
+| eval attacker_ip=coalesce(src_ip, dest_ip, value, name, extracted_ip)
+| iplocation attacker_ip
+| eval Geo_Location=case(
+    attacker_ip="10.99.99.10", "Simulated Adversary (Lab C2 Node)",
+    isnotnull(Country) AND Country!="", Country . " (" . coalesce(City, "Unknown") . ")",
+    1=1, "External C2 Infrastructure"
+)
+| eval raw_desc=coalesce(description, x_opencti_description)
+| eval raw_tags=coalesce('labels{}', labels, objectLabel)
+| eval raw_sig=coalesce('alert.signature', signature)
+| stats 
+    count(eval(sourcetype="suricata:eve")) as BruteForce_Alerts, 
+    count(eval(sourcetype="opencti:indicator")) as CTI_Count,
+    values(raw_sig) as Suricata_Signatures, 
+    latest(name) as OpenCTI_Indicator_Name,
+    latest(Geo_Location) as Location,
+    values(raw_tags) as OpenCTI_Threat_Tags,
+    latest(raw_desc) as OpenCTI_Intel_Description
+    by attacker_ip
+| where BruteForce_Alerts &gt; 0 AND CTI_Count &gt; 0
+| fields - CTI_Count
+| rename attacker_ip as "Attacker IP", BruteForce_Alerts as "Alert Count", Suricata_Signatures as "IDS Signatures Detected", OpenCTI_Indicator_Name as "Indicator Name / IP", Location as "IP Origin", OpenCTI_Threat_Tags as "Threat Tags", OpenCTI_Intel_Description as "Intel Description"</query>
+          <earliest>-45m</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+          <refreshType>delay</refreshType>
+        </search>
+        <option name="count">100</option>
+        <option name="dataOverlayMode">none</option>
+        <option name="drilldown">row</option>
+        <drilldown>
+          <link target="_blank">
+            <![CDATA[
+              /app/search/search?q=search (index%3D"main" sourcetype%3D"suricata:eve" event_type%3D"alert" src_ip%3D"$row.Attacker IP$") OR (index%3D"main" sourcetype%3D"opencti:indicator" "$row.Attacker IP$")&earliest=-45m&latest=now
+            ]]>
+          </link>
+        </drilldown>
+        <option name="percentagesRow">false</option>
+        <option name="rowNumbers">false</option>
+        <option name="totalsRow">false</option>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+  </row>
+</dashboard>
